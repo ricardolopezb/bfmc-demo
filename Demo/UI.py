@@ -423,6 +423,7 @@ class UI:
         """This function will always check if there is something on the pipe and will do the actions acordingly."""
         if self.piperecv.poll():
             msg = self.piperecv.recv()
+
             if msg["action"] == "modImg":
                 self.enableStartRecord(True)
                 self.modifyImage(msg["value"])

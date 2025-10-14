@@ -28,6 +28,8 @@
 import sys
 import os
 
+
+
 sys.path.append(
     os.path.dirname(os.path.realpath(__file__)).split("Computer")[0] + "Computer/"
 )
@@ -51,7 +53,7 @@ class threadRemoteHandlerPC(ThreadWithStop):
         self.pipeSend = pipeSend
         self.factory = FactoryDealer(self.pipeSend)
         self.reactor = reactor
-        self.reactor.connectTCP("192.168.88.75", 5001, self.factory)
+        self.reactor.connectTCP("192.168.50.64", 5001, self.factory)
         self.task = PeriodicTask(
             self.factory, 0.001, pipeRecv
         )  # Replace X with the desired number of seconds
@@ -69,6 +71,7 @@ class threadRemoteHandlerPC(ThreadWithStop):
 
 
 import base64
+from obj_test import LaneDetector
 
 
 # One class is generated for each new connection
@@ -85,6 +88,7 @@ class SingleConnection(protocol.Protocol):
         self.size = 5
         self.type = 1
         self.var = 0
+        self.detector = LaneDetector()
         self.states = {
             1: "IMAGE",
             2: "TABLE",
@@ -94,6 +98,8 @@ class SingleConnection(protocol.Protocol):
             6: "ENGINERUNNING",
             7: "RECORDING",
             8: "GPS",
+            9: "IMU",
+            10: "BATTERY"
         }
 
     def dataReceived(self, data):
@@ -103,8 +109,10 @@ class SingleConnection(protocol.Protocol):
         Args:
             data (bytes): groups of data received.
         """
+
         self.buffer += data
         if self.state == "SIZE&TYPE":
+
             if len(self.buffer) >= self.size:  # is_json 5
                 self.type = int.from_bytes(self.buffer[:1], byteorder="big")
                 self.size = int.from_bytes(self.buffer[2:5], byteorder="big")
@@ -112,6 +120,7 @@ class SingleConnection(protocol.Protocol):
                 self.state = self.states[
                     self.type
                 ]  # this will change the state depending of the type of the received message.
+                print("DATA RECEIVED", {'type': self.states[self.type], 'size': self.size})
         elif self.state == "IMAGE":
             if len(self.buffer) >= self.size:
                 img_data = self.buffer[: self.size]
@@ -120,6 +129,9 @@ class SingleConnection(protocol.Protocol):
                 nparr = np.fromstring(
                     decoded_bytes, np.uint8
                 )  # Convert bytes to numpy array
+
+                #self.line = self.detector.get_steering_angle(nparr)
+
                 self.factory.pipeSend.send({"action": "modImg", "value": nparr})
                 self.state = "SIZE&TYPE"
         elif self.state == "TABLE":
